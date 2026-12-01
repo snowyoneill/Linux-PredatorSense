@@ -228,12 +228,22 @@ class MainWindow(QtWidgets.QDialog, Ui_PredatorSense):
     def applySelectedUndervolt(self):
         offset = self.selectedOffset()
         applyUndervolt(self, offset, offset)
+        self.notifyUndervoltFailure()
 
     def resetUndervolt(self):
         # Back to stock voltage in one click, and move the dropdown to 0 mV too
         # so the widget reflects the offset that is actually applied.
         self.undervolt_dropdown.setCurrentIndex(0)
         applyUndervolt(self, 0, 0)
+        self.notifyUndervoltFailure()
+
+    def notifyUndervoltFailure(self):
+        # applyUndervolt stores the failure text (undervolt's own error plus a
+        # BIOS-lock hint) in self.undervoltError; pop it up so a rejected write
+        # is impossible to miss, and leave it in the status box as well.
+        error = getattr(self, "undervoltError", "")
+        if error:
+            QtWidgets.QMessageBox.warning(self, "Undervolt failed", error)
 
     ## ----------------------------------------------------
     def _initialize_ui(self):

@@ -16,6 +16,11 @@ _voltage_process = CommandRunner()
 
 def checkUndervoltStatus(self):
     _status_runner.run("amdctl", ["-m", "-g", "-c0"])
+    if _status_runner.exitCode != 0:
+        self.undervolt = ("Undervolt status check failed:\n"
+                          + (_status_runner.output.strip()
+                             or "amdctl produced no output (is it on root's PATH?)"))
+        return
     underVoltStatus = _status_runner.output
     # remove the first 3 lines which are not needed
     underVoltStatus = underVoltStatus.splitlines()[3:]
@@ -32,8 +37,15 @@ def checkUndervoltStatus(self):
 ## Apply the undervoltage offset values. amdctl works in VID steps of 16 mV,
 ## so the requested core offset in mV is converted to steps (min 1).
 def applyUndervolt(self, core, cache):
+    self.undervoltError = ""
     vid = max(1, round(core / 16))
     _undervolt_runner.run("amdctl", ["-m", f"-v{vid}"])
+    if _undervolt_runner.exitCode != 0:
+        detail = _undervolt_runner.output.strip() or \
+            "amdctl produced no output (is it on root's PATH?)"
+        self.undervoltError = "Undervolt failed: " + detail
+        self.undervolt = self.undervoltError
+        return
     checkUndervoltStatus(self)
 
 

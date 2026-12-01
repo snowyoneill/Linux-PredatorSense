@@ -54,6 +54,7 @@ cd Linux-PredatorSense/
   ```
   Verify with `sudo amdctl -g -c0` (prints the current P-state voltages). See the AMD section below for which CPU families amdctl supports.
 - Pick your offset in the app's offset box (20 mV presets, or type any exact value like ```-85 mV```, 0 to -700 mV) and click ```Undervolt```. Find your stable value gradually with throttlestop on Windows or a Linux stress test; offsets live in MSRs and reset on reboot.
+- If the BIOS locks voltage control - which a BIOS update does on many machines, see the CPU-generation section below - the app now says so: the Undervolt status box warns at startup that voltage control appears locked, and a rejected offset write pops up ```undervolt```'s own error (e.g. ```Failed to apply core: set -49.8046875, read 0.0```) instead of failing silently.
 
 ### UNDERVOLT SUPPORT BY CPU GENERATION
 Whether you can *apply* an undervolt, and whether the live VCore readout works, depends heavily on the CPU generation. Intel has progressively locked the voltage-offset MSRs (the Plundervolt mitigations), so this is not a software limitation of the app.
@@ -196,6 +197,24 @@ Packages:
 ## This is a fork of [PredatorSense by mohsunb](https://github.com/mohsunb/PredatorSense), customized for ```PH315-54```
 
 ## Changelog:
+
+Nov 30, 2026
+
+core/commandrunner.py
+- **Fix: helper errors were invisible.** ```CommandRunner``` only captured stdout, but ```undervolt``` reports failures on stderr via logging (e.g. ```ERROR:root:Failed to apply core: set -49.8046875, read 0.0``` after a BIOS update re-locked voltage control). stderr is now merged into the captured output and the process exit code is exposed, so failed runs are detectable.
+
+core/intelctl.py
+- **Undervolt failures are now reported.** If ```undervolt``` exits non-zero, its own error text (logging prefixes stripped) plus a BIOS-lock hint is shown in the Undervolt status box and popped up as a warning dialog from ```main.py``` instead of the app silently showing ```0.0 mV```.
+- **New: BIOS-lock detection at startup.** ```undervoltMailboxAlive()``` sends a FIVR mailbox (MSR 0x150) read request per voltage plane and checks the response echoes the plane index - a working mailbox always does (see undervolt's own ```unpack_offset``` doctests), while a BIOS-locked one answers 0 or stale garbage. When the mailbox is dead and no core/cache offset is applied, the status box shows a "voltage control appears LOCKED by the BIOS" warning up front. The check runs in-process (the app already runs as root), is read-only in effect, and is advisory only - applying is still attempted and verified by ```undervolt``` itself.
+
+core/amdctl.py
+- Same exit-code checking for ```amdctl```: a failed status query or offset write now shows the tool's output instead of a blank/garbled status box.
+
+main.py
+- ```applySelectedUndervolt``` / ```resetUndervolt``` pop a warning dialog when the offset write was rejected (```self.undervoltError``` set by the CPU control module).
+
+tests/test_undervolt_errors.py (new)
+- Offscreen unit tests for the new helpers (error-text cleaning, offset parsing incl. ignoring dead-mailbox garbage like ```uncore: 8000.0 mV```, mailbox plane-index echo check).
 
 Oct 13, 2026
 
